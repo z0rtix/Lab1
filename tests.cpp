@@ -3,22 +3,32 @@
 #include "Set.hpp"
 #include "Person.hpp"
 
-#include <iostream>
 #include <cassert>
+#include <cstddef>
+#include <iostream>
 #include <stdexcept>
+#include <type_traits>
+#include <utility>
 
 
 class MemoryTracker {
 	private:
 		int id;
 		static int activeCount;
+		static int failCopyAt;
 
 	public:
 		explicit MemoryTracker(int val = 0) noexcept : id(val) {
 			activeCount++;
 		}
 
-		MemoryTracker(const MemoryTracker& other) noexcept : id(other.id) {
+		MemoryTracker(const MemoryTracker& other) : id(other.id) {
+			if (failCopyAt == 0) {
+				throw std::runtime_error("Simulated copy failure");
+			}
+			if (failCopyAt > 0) {
+				failCopyAt--;
+			}
 			activeCount++;
 		}
 
@@ -53,9 +63,14 @@ class MemoryTracker {
 		static int getActiveCount() noexcept {
 			return activeCount;
 		}
+
+		static void setFailCopyAt(int count) noexcept {
+			failCopyAt = count;
+		}
 };
 
 int MemoryTracker::activeCount = 0;
+int MemoryTracker::failCopyAt = -1;
 
 static void testEmptyAndDuplicates() {
 	AVLTree<int> tree;
@@ -65,14 +80,22 @@ static void testEmptyAndDuplicates() {
 	assert(tree.remove(10) == false);
 
 	int visited = 0;
-	tree.forEachLKP([&](int) { visited++; });
+	tree.traverse(TraversalOrder::LKP, [&](int) { visited++; });
 	assert(visited == 0);
+
+	AVLTree<int> emptyFiltered = tree.where([](int x) { return x > 0; });
+	assert(emptyFiltered.empty() == true);
 
 	assert(tree.insert(10) == true);
 	assert(tree.empty() == false);
 	assert(tree.size() == 1);
 	assert(tree.contains(10) == true);
 
+	assert(tree.remove(10) == true);
+	assert(tree.empty() == true);
+	assert(tree.size() == 0);
+
+	assert(tree.insert(10) == true);
 	assert(tree.insert(10) == false);
 	assert(tree.size() == 1);
 
@@ -88,7 +111,7 @@ static void testEmptyAndDuplicates() {
 	assert(tree.empty() == true);
 	assert(tree.size() == 0);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 01: Граничные случаи пустого дерева, rvalue-вставка и дубликаты\n";
+	std::cout << "\033[32m[OK]\033[0m Тест 01: Граничные случаи пустого дерева, rvalue-вставка и дубликаты\n";
 }
 
 static void testAllRotations() {
@@ -98,7 +121,7 @@ static void testAllRotations() {
 	treeRR.insert(30);
 	int resRR[3];
 	int idx = 0;
-	treeRR.forEachKLP([&](int x) { resRR[idx++] = x; });
+	treeRR.traverse(TraversalOrder::KLP, [&](int x) { resRR[idx++] = x; });
 	assert(resRR[0] == 20 && resRR[1] == 10 && resRR[2] == 30);
 
 	AVLTree<int> treeLL;
@@ -107,7 +130,7 @@ static void testAllRotations() {
 	treeLL.insert(10);
 	int resLL[3];
 	idx = 0;
-	treeLL.forEachKLP([&](int x) { resLL[idx++] = x; });
+	treeLL.traverse(TraversalOrder::KLP, [&](int x) { resLL[idx++] = x; });
 	assert(resLL[0] == 20 && resLL[1] == 10 && resLL[2] == 30);
 
 	AVLTree<int> treeLR;
@@ -116,7 +139,7 @@ static void testAllRotations() {
 	treeLR.insert(20);
 	int resLR[3];
 	idx = 0;
-	treeLR.forEachKLP([&](int x) { resLR[idx++] = x; });
+	treeLR.traverse(TraversalOrder::KLP, [&](int x) { resLR[idx++] = x; });
 	assert(resLR[0] == 20 && resLR[1] == 10 && resLR[2] == 30);
 
 	AVLTree<int> treeRL;
@@ -125,10 +148,32 @@ static void testAllRotations() {
 	treeRL.insert(20);
 	int resRL[3];
 	idx = 0;
-	treeRL.forEachKLP([&](int x) { resRL[idx++] = x; });
+	treeRL.traverse(TraversalOrder::KLP, [&](int x) { resRL[idx++] = x; });
 	assert(resRL[0] == 20 && resRL[1] == 10 && resRL[2] == 30);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 02: Все 4 вида балансировки АВЛ (повороты LL, RR, LR, RL)\n";
+	AVLTree<int> remRR;
+	remRR.insert(20);
+	remRR.insert(10);
+	remRR.insert(30);
+	remRR.insert(40);
+	assert(remRR.remove(10) == true);
+	int resRemRR[3];
+	idx = 0;
+	remRR.traverse(TraversalOrder::KLP, [&](int x) { resRemRR[idx++] = x; });
+	assert(resRemRR[0] == 30 && resRemRR[1] == 20 && resRemRR[2] == 40);
+
+	AVLTree<int> remRL;
+	remRL.insert(20);
+	remRL.insert(10);
+	remRL.insert(40);
+	remRL.insert(30);
+	assert(remRL.remove(10) == true);
+	int resRemRL[3];
+	idx = 0;
+	remRL.traverse(TraversalOrder::KLP, [&](int x) { resRemRL[idx++] = x; });
+	assert(resRemRL[0] == 30 && resRemRL[1] == 20 && resRemRL[2] == 40);
+
+	std::cout << "\033[32m[OK]\033[0m Тест 02: Все 4 вида балансировки АВЛ (вставка и удаление)\n";
 }
 
 static void testRemoveAllCases() {
@@ -161,7 +206,23 @@ static void testRemoveAllCases() {
 	assert(tree.remove(999) == false);
 	assert(tree.size() == 5);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 03: Удаление листа, узла с 1 и 2 потомками, удаление корня\n";
+	AVLTree<int> minWithRight;
+	int items[] = {20, 10, 40, 5, 30, 50, 35};
+	for (int i = 0; i < 7; i++) {
+		minWithRight.insert(items[i]);
+	}
+	assert(minWithRight.remove(20) == true);
+	assert(minWithRight.size() == 6);
+	assert(minWithRight.contains(20) == false);
+
+	int expected[] = {5, 10, 30, 35, 40, 50};
+	int idx = 0;
+	minWithRight.traverse(TraversalOrder::LKP, [&](int x) {
+		assert(x == expected[idx++]);
+	});
+	assert(idx == 6);
+
+	std::cout << "\033[32m[OK]\033[0m Тест 03: Удаление (лист, 1 и 2 потомка, корень, правый ребенок у minNode)\n";
 }
 
 static void testAllSixTraversals() {
@@ -176,35 +237,35 @@ static void testAllSixTraversals() {
 
 	int expKLP[] = {40, 20, 10, 30, 60, 50, 70};
 	idx = 0;
-	tree.forEachKLP([&](int x) { buf[idx++] = x; });
+	tree.traverse(TraversalOrder::KLP, [&](int x) { buf[idx++] = x; });
 	for (int i = 0; i < 7; i++) assert(buf[i] == expKLP[i]);
 
 	int expKPL[] = {40, 60, 70, 50, 20, 30, 10};
 	idx = 0;
-	tree.forEachKPL([&](int x) { buf[idx++] = x; });
+	tree.traverse(TraversalOrder::KPL, [&](int x) { buf[idx++] = x; });
 	for (int i = 0; i < 7; i++) assert(buf[i] == expKPL[i]);
 
 	int expLKP[] = {10, 20, 30, 40, 50, 60, 70};
 	idx = 0;
-	tree.forEachLKP([&](int x) { buf[idx++] = x; });
+	tree.traverse(TraversalOrder::LKP, [&](int x) { buf[idx++] = x; });
 	for (int i = 0; i < 7; i++) assert(buf[i] == expLKP[i]);
 
 	int expLPK[] = {10, 30, 20, 50, 70, 60, 40};
 	idx = 0;
-	tree.forEachLPK([&](int x) { buf[idx++] = x; });
+	tree.traverse(TraversalOrder::LPK, [&](int x) { buf[idx++] = x; });
 	for (int i = 0; i < 7; i++) assert(buf[i] == expLPK[i]);
 
 	int expPLK[] = {70, 50, 60, 30, 10, 20, 40};
 	idx = 0;
-	tree.forEachPLK([&](int x) { buf[idx++] = x; });
+	tree.traverse(TraversalOrder::PLK, [&](int x) { buf[idx++] = x; });
 	for (int i = 0; i < 7; i++) assert(buf[i] == expPLK[i]);
 
 	int expPKL[] = {70, 60, 50, 40, 30, 20, 10};
 	idx = 0;
-	tree.forEachPKL([&](int x) { buf[idx++] = x; });
+	tree.traverse(TraversalOrder::PKL, [&](int x) { buf[idx++] = x; });
 	for (int i = 0; i < 7; i++) assert(buf[i] == expPKL[i]);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 04: Точная проверка всех 6 обходов (КЛП, КПЛ, ЛКП, ЛПК, ПЛК, ПКЛ)\n";
+	std::cout << "\033[32m[OK]\033[0m Тест 04: Точная проверка всех 6 обходов (КЛП, КПЛ, ЛКП, ЛПК, ПЛК, ПКЛ)\n";
 }
 
 static void testFunctionalMethods() {
@@ -219,11 +280,19 @@ static void testFunctionalMethods() {
 	assert(mapped.contains(50) == true);
 	assert(mapped.contains(1) == false);
 
+	AVLTree<int> collapsed = tree.map([](int x) { return x % 2; });
+	assert(collapsed.size() == 2);
+	assert(collapsed.contains(0) == true);
+	assert(collapsed.contains(1) == true);
+
 	AVLTree<int> filtered = tree.where([](int x) { return x % 2 == 0; });
 	assert(filtered.size() == 2);
 	assert(filtered.contains(2) == true);
 	assert(filtered.contains(4) == true);
 	assert(filtered.contains(3) == false);
+
+	AVLTree<int> noneMatched = tree.where([](int x) { return x > 100; });
+	assert(noneMatched.empty() == true);
 
 	int sum = tree.reduce([](int val, int acc) { return val + acc; }, 0);
 	assert(sum == 15);
@@ -231,7 +300,7 @@ static void testFunctionalMethods() {
 	int product = tree.reduce([](int val, int acc) { return val * acc; }, 1);
 	assert(product == 120);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 05: Функциональные операции map, where, reduce\n";
+	std::cout << "\033[32m[OK]\033[0m Тест 05: Функциональные операции map, where, reduce\n";
 }
 
 static void testSubtreesAndEquality() {
@@ -255,14 +324,39 @@ static void testSubtreesAndEquality() {
 	assert(sub != subCopy);
 	assert(tree.containsSubtree(subCopy) == false);
 
+	AVLTree<int> fakeSub;
+	fakeSub.insert(20);
+	fakeSub.insert(10);
+	fakeSub.insert(35);
+	assert(tree.containsSubtree(fakeSub) == false);
+
+	AVLTree<int> shapeA;
+	shapeA.insert(2);
+	shapeA.insert(1);
+	shapeA.insert(3);
+	shapeA.insert(4);
+
+	AVLTree<int> shapeB;
+	shapeB.insert(3);
+	shapeB.insert(2);
+	shapeB.insert(4);
+	shapeB.insert(1);
+	assert(shapeA != shapeB);
+
 	AVLTree<int> emptySub;
 	assert(tree.containsSubtree(emptySub) == true);
 	assert(emptySub.containsSubtree(sub) == false);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 06: Извлечение поддерева, поиск поддерева и операторы == / !=\n";
+	std::cout << "\033[32m[OK]\033[0m Тест 06: Извлечение поддерева, поиск поддерева и операторы == / !=\n";
 }
 
 static void testRuleOfFiveAndSelfAssignment() {
+	static_assert(std::is_nothrow_move_constructible_v<AVLTree<int>>, "AVLTree move ctor must be noexcept");
+	static_assert(std::is_nothrow_move_assignable_v<AVLTree<int>>, "AVLTree move assign must be noexcept");
+	static_assert(std::is_nothrow_move_constructible_v<Set<int>>, "Set move ctor must be noexcept");
+	static_assert(std::is_nothrow_move_assignable_v<Set<int>>, "Set move assign must be noexcept");
+	static_assert(!std::is_convertible_v<int, PersonID>, "PersonID ctor must be explicit");
+
 	AVLTree<int> t1;
 	t1.insert(10);
 	t1.insert(20);
@@ -289,6 +383,9 @@ static void testRuleOfFiveAndSelfAssignment() {
 	assert(t4.size() == 3);
 	assert(t1.empty() == true);
 	assert(t1.size() == 0);
+	assert(t1.insert(55) == true);
+	assert(t1.contains(55) == true);
+	assert(t1.remove(55) == true);
 
 	AVLTree<int> t5;
 	t5.insert(1);
@@ -301,7 +398,7 @@ static void testRuleOfFiveAndSelfAssignment() {
 	assert(t5.size() == 3);
 	assert(t5.contains(10) == true);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 07: Правило пяти (копирование, перемещение, самоприсваивание)\n";
+	std::cout << "\033[32m[OK]\033[0m Тест 07: Правило пяти (копирование, перемещение, самоприсваивание, контракты)\n";
 }
 
 static void testExceptions() {
@@ -340,12 +437,13 @@ static void testExceptions() {
 	}
 	assert(extractMissingThrown == true);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 08: Перехват исключений (runtime_error, invalid_argument)\n";
+	std::cout << "\033[32m[OK]\033[0m Тест 08: Перехват исключений (runtime_error, invalid_argument)\n";
 }
 
 static void testSetOperationsAndRuleOfFive() {
 	Set<int> a;
 	Set<int> b;
+	Set<int> emptySet;
 
 	for (int i = 1; i <= 5; i++) a.insert(i);
 	for (int i = 4; i <= 8; i++) b.insert(i);
@@ -364,24 +462,59 @@ static void testSetOperationsAndRuleOfFive() {
 	assert(diff.contains(3) == true);
 	assert(diff.contains(4) == false);
 
+	assert(a.unionWith(emptySet) == a);
+	assert(a.intersectWith(emptySet).empty() == true);
+	assert(emptySet.isSubsetOf(a) == true);
+
 	assert(inter.isSubsetOf(a) == true);
 	assert(a.isSubsetOf(un) == true);
 	assert(un.isSubsetOf(a) == false);
+
+	Set<int> sameOrderA;
+	sameOrderA.insert(2);
+	sameOrderA.insert(1);
+	sameOrderA.insert(3);
+	sameOrderA.insert(4);
+
+	Set<int> sameOrderB;
+	sameOrderB.insert(3);
+	sameOrderB.insert(2);
+	sameOrderB.insert(4);
+	sameOrderB.insert(1);
+	assert(sameOrderA == sameOrderB);
 
 	Set<int> copyA(a);
 	assert(copyA == a);
 	copyA.remove(1);
 	assert(copyA != a);
 
+	Set<int> assigned;
+	assigned.insert(99);
+	assigned = a;
+	assert(assigned == a);
+	Set<int>& selfCopyRef = assigned;
+	assigned = selfCopyRef;
+	assert(assigned == a);
+
 	Set<int> movedA(std::move(copyA));
 	assert(movedA.size() == 4);
 	assert(copyA.empty() == true);
+	assert(copyA.insert(77) == true);
+	assert(copyA.contains(77) == true);
+
+	Set<int> moveAssigned;
+	moveAssigned = std::move(movedA);
+	assert(moveAssigned.size() == 4);
+	assert(movedA.empty() == true);
+	Set<int>& selfMoveRef = moveAssigned;
+	moveAssigned = std::move(selfMoveRef);
+	assert(moveAssigned.size() == 4);
 
 	int rvalSetItem = 100;
-	assert(movedA.insert(std::move(rvalSetItem)) == true);
-	assert(movedA.contains(100) == true);
+	assert(moveAssigned.insert(std::move(rvalSetItem)) == true);
+	assert(moveAssigned.contains(100) == true);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 09: Множество Set (объединение, пересечение, разность, Rule of 5)\n";
+	std::cout << "\033[32m[OK]\033[0m Тест 09: Множество Set (операции, пустые, порядок, Rule of 5)\n";
 }
 
 static void testStudentsAndTeachers() {
@@ -412,7 +545,7 @@ static void testStudentsAndTeachers() {
 	assert(teachers.remove(t1) == true);
 	assert(teachers.size() == 1);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 10: Работа дерева с типами Student и Teacher по ключу PersonID\n";
+	std::cout << "\033[32m[OK]\033[0m Тест 10: Работа дерева с типами Student и Teacher по ключу PersonID\n";
 }
 
 static void testStressSequentialInsert() {
@@ -424,7 +557,7 @@ static void testStressSequentialInsert() {
 	assert(tree.size() == static_cast<size_t>(count));
 
 	int prev = 0;
-	tree.forEachLKP([&](int val) {
+	tree.traverse(TraversalOrder::LKP, [&](int val) {
 		assert(val > prev);
 		prev = val;
 	});
@@ -434,7 +567,28 @@ static void testStressSequentialInsert() {
 	}
 	assert(tree.size() == static_cast<size_t>(count / 2));
 
-	std::cout << "\033[32m[✓]\033[0m Тест 11: Стресс-тест на 1000 упорядоченных вставок и удалений\n";
+	prev = 0;
+	tree.traverse(TraversalOrder::LKP, [&](int val) {
+		assert(val > prev && val % 2 == 0);
+		prev = val;
+	});
+
+	for (int i = 2; i <= count; i += 2) {
+		assert(tree.remove(i) == true);
+	}
+	assert(tree.empty() == true);
+
+	for (int i = count; i >= 1; i--) {
+		assert(tree.insert(i) == true);
+	}
+	assert(tree.size() == static_cast<size_t>(count));
+	prev = 0;
+	tree.traverse(TraversalOrder::LKP, [&](int val) {
+		assert(val > prev);
+		prev = val;
+	});
+
+	std::cout << "\033[32m[OK]\033[0m Тест 11: Стресс-тест (прямой/обратный порядок и полное удаление)\n";
 }
 
 static void testMemoryLeaksWithTracker() {
@@ -462,10 +616,30 @@ static void testMemoryLeaksWithTracker() {
 
 		copy.clear();
 		assert(MemoryTracker::getActiveCount() == 500);
+
+		AVLTree<MemoryTracker> dst;
+		dst.insert(MemoryTracker(1000));
+		dst.insert(MemoryTracker(1001));
+		assert(MemoryTracker::getActiveCount() == 502);
+
+		bool copyFailed = false;
+		MemoryTracker::setFailCopyAt(10);
+		try {
+			dst = moved;
+		} catch (const std::runtime_error&) {
+			copyFailed = true;
+		}
+		MemoryTracker::setFailCopyAt(-1);
+
+		assert(copyFailed == true);
+		assert(dst.size() == 2);
+		assert(dst.contains(MemoryTracker(1000)) == true);
+		assert(dst.contains(MemoryTracker(1001)) == true);
+		assert(MemoryTracker::getActiveCount() == 502);
 	}
 	assert(MemoryTracker::getActiveCount() == 0);
 
-	std::cout << "\033[32m[✓]\033[0m Тест 12: Контроль памяти MemoryTracker (0 утечек, активных объектов: 0)\n";
+	std::cout << "\033[32m[OK]\033[0m Тест 12: Контроль памяти MemoryTracker и безопасность при исключениях (0 утечек)\n";
 }
 
 
@@ -488,5 +662,5 @@ void runAllTests() {
 	testMemoryLeaksWithTracker();
 
 	std::cout << "\033[36m----------------------------------------------------------------------\033[0m\n";
-	std::cout << "\033[32m[УСПЕХ] Все 12 блоков тестирования пройдены без единой ошибки!\033[0m\n\n";
+	std::cout << "\033[32m[OK] Все 12 блоков тестирования пройдены без единой ошибки!\033[0m\n\n";
 }

@@ -21,6 +21,9 @@ static int readInt(const char* prompt) {
 			clearInput();
 			return value;
 		}
+		if (std::cin.eof()) {
+			return 0;
+		}
 		std::cout << "\033[31mОшибка ввода! Введите целое число.\033[0m\n";
 		clearInput();
 	}
@@ -59,7 +62,7 @@ static void demoStudents() {
 	students.insert(Student(PersonID(101, 4), "Elena", "Sokolova", 4.7));
 
 	std::cout << "Все студенты (обход ЛКП по возрастанию PersonID):\n";
-	students.forEachLKP([](const Student& s) {
+	students.traverse(TraversalOrder::LKP, [](const Student& s) {
 		std::cout << "  " << s << "\n";
 	});
 
@@ -70,7 +73,7 @@ static void demoStudents() {
 	AVLTree<Student> honors = students.where([](const Student& s) {
 		return s.getGPA() >= 4.5;
 	});
-	honors.forEachLKP([](const Student& s) {
+	honors.traverse(TraversalOrder::LKP, [](const Student& s) {
 		std::cout << "  " << s << "\n";
 	});
 }
@@ -166,17 +169,17 @@ void runMenu() {
 			tree.print();
 			if (!tree.empty()) {
 				std::cout << "\n1. ЛКП (по возрастанию): ";
-				tree.forEachLKP([](int x) { std::cout << x << " "; });
+				tree.traverse(TraversalOrder::LKP, [](int x) { std::cout << x << " "; });
 				std::cout << "\n2. ПКЛ (по убыванию):    ";
-				tree.forEachPKL([](int x) { std::cout << x << " "; });
+				tree.traverse(TraversalOrder::PKL, [](int x) { std::cout << x << " "; });
 				std::cout << "\n3. КЛП (корень-лево-пр): ";
-				tree.forEachKLP([](int x) { std::cout << x << " "; });
+				tree.traverse(TraversalOrder::KLP, [](int x) { std::cout << x << " "; });
 				std::cout << "\n4. КПЛ (корень-пр-лево): ";
-				tree.forEachKPL([](int x) { std::cout << x << " "; });
+				tree.traverse(TraversalOrder::KPL, [](int x) { std::cout << x << " "; });
 				std::cout << "\n5. ЛПК (лево-пр-корень): ";
-				tree.forEachLPK([](int x) { std::cout << x << " "; });
+				tree.traverse(TraversalOrder::LPK, [](int x) { std::cout << x << " "; });
 				std::cout << "\n6. ПЛК (пр-лево-корень): ";
-				tree.forEachPLK([](int x) { std::cout << x << " "; });
+				tree.traverse(TraversalOrder::PLK, [](int x) { std::cout << x << " "; });
 				std::cout << "\nВсего элементов: " << tree.size() << "\n";
 			}
 		} else if (choice == 7) {
@@ -190,7 +193,7 @@ void runMenu() {
 
 				AVLTree<int> evens = tree.where([](int x) { return x % 2 == 0; });
 				std::cout << "\nПосле where (только четные элементы): ";
-				evens.forEachLKP([](int x) { std::cout << x << " "; });
+				evens.traverse(TraversalOrder::LKP, [](int x) { std::cout << x << " "; });
 
 				int sum = tree.reduce([](int val, int acc) { return val + acc; }, 0);
 				std::cout << "\nСумма всех элементов (reduce): " << sum << "\n";
@@ -205,7 +208,7 @@ void runMenu() {
 					std::cout << "\033[32mВыделено поддерево (размер " << sub.size() << "):\033[0m\n";
 					sub.print();
 					std::cout << "Проверка containsSubtree: "
-					          << (tree.containsSubtree(sub) ? "ВХОДИТ (true)\n" : "НЕ ВХОДИТ (false)\n");
+						<< (tree.containsSubtree(sub) ? "ВХОДИТ (true)\n" : "НЕ ВХОДИТ (false)\n");
 				} catch (const std::exception& e) {
 					std::cout << "\033[31mОшибка: " << e.what() << "\033[0m\n";
 				}

@@ -3,6 +3,7 @@
 
 #include "AVLTree.hpp"
 
+#include <cstddef>
 #include <utility>
 
 
@@ -46,7 +47,7 @@ class Set {
 			return tree.remove(val);
 		}
 
-		bool contains(const T& val) const noexcept {
+		bool contains(const T& val) const {
 			return tree.contains(val);
 		}
 
@@ -62,17 +63,17 @@ class Set {
 			tree.clear();
 		}
 
-		Set<T> unionWith(const Set<T>& other) const {
-			Set<T> result = *this;
-			other.tree.forEachLKP([&](const T& item) {
+		Set unionWith(const Set& other) const {
+			Set result = *this;
+			other.tree.traverse(TraversalOrder::LKP, [&](const T& item) {
 				result.insert(item);
 			});
 			return result;
 		}
 
-		Set<T> intersectWith(const Set<T>& other) const {
-			Set<T> result;
-			tree.forEachLKP([&](const T& item) {
+		Set intersectWith(const Set& other) const {
+			Set result;
+			tree.traverse(TraversalOrder::LKP, [&](const T& item) {
 				if (other.contains(item)) {
 					result.insert(item);
 				}
@@ -80,9 +81,9 @@ class Set {
 			return result;
 		}
 
-		Set<T> differenceWith(const Set<T>& other) const {
-			Set<T> result;
-			tree.forEachLKP([&](const T& item) {
+		Set differenceWith(const Set& other) const {
+			Set result;
+			tree.traverse(TraversalOrder::LKP, [&](const T& item) {
 				if (!other.contains(item)) {
 					result.insert(item);
 				}
@@ -90,9 +91,9 @@ class Set {
 			return result;
 		}
 
-		bool isSubsetOf(const Set<T>& other) const noexcept {
+		bool isSubsetOf(const Set& other) const {
 			bool isSub = true;
-			tree.forEachLKP([&](const T& item) {
+			tree.traverse(TraversalOrder::LKP, [&](const T& item) {
 				if (!other.contains(item)) {
 					isSub = false;
 				}
@@ -100,18 +101,18 @@ class Set {
 			return isSub;
 		}
 
-		bool operator==(const Set<T>& other) const noexcept {
+		bool operator==(const Set& other) const {
 			if (size() != other.size()) return false;
 			return isSubsetOf(other);
 		}
 
-		bool operator!=(const Set<T>& other) const noexcept {
+		bool operator!=(const Set& other) const {
 			return !(*this == other);
 		}
 
 		template <typename Func>
 		void forEach(Func callback) const {
-			tree.forEachLKP(callback);
+			tree.traverse(TraversalOrder::LKP, callback);
 		}
 
 		void print() const {

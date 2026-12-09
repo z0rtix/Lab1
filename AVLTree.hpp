@@ -1,11 +1,21 @@
 #ifndef AVL_TREE_HPP
 #define AVL_TREE_HPP
 
+#include <cstddef>
 #include <iostream>
-#include <string>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
+
+enum class TraversalOrder {
+	KLP,
+	KPL,
+	LKP,
+	LPK,
+	PLK,
+	PKL
+};
 
 template <typename T>
 class AVLTree {
@@ -17,18 +27,30 @@ class AVLTree {
 			int height;
 
 			explicit Node(const T& val) : value(val), left(nullptr), right(nullptr), height(1) {}
-			explicit Node(T&& val) noexcept : value(std::move(val)), left(nullptr), right(nullptr), height(1) {}
+			explicit Node(T&& val) : value(std::move(val)), left(nullptr), right(nullptr), height(1) {}
 		};
 
 		Node* root;
 		size_t treeSize;
+
+		const char* orderToSteps(TraversalOrder order) const noexcept {
+			switch (order) {
+				case TraversalOrder::KLP: return "KLP";
+				case TraversalOrder::KPL: return "KPL";
+				case TraversalOrder::LKP: return "LKP";
+				case TraversalOrder::LPK: return "LPK";
+				case TraversalOrder::PLK: return "PLK";
+				case TraversalOrder::PKL: return "PKL";
+			}
+			return "LKP";
+		}
 
 		int getHeight(Node* node) const noexcept {
 			return node ? node->height : 0;
 		}
 
 		int getBalanceFactor(Node* node) const noexcept {
-			return node ? (getHeight(node->right) - getHeight(node->left)) : 0;
+			return node ? (getHeight(node->left) - getHeight(node->right)) : 0;
 		}
 
 		void updateHeight(Node* node) noexcept {
@@ -71,15 +93,15 @@ class AVLTree {
 			updateHeight(node);
 			int bf = getBalanceFactor(node);
 
-			if (bf < -1) {
-				if (getBalanceFactor(node->left) > 0) {
+			if (bf > 1) {
+				if (getBalanceFactor(node->left) < 0) {
 					node->left = rotateLeft(node->left);
 				}
 				return rotateRight(node);
 			}
 
-			if (bf > 1) {
-				if (getBalanceFactor(node->right) < 0) {
+			if (bf < -1) {
+				if (getBalanceFactor(node->right) > 0) {
 					node->right = rotateRight(node->right);
 				}
 				return rotateLeft(node);
@@ -106,16 +128,16 @@ class AVLTree {
 			return balance(node);
 		}
 
-		Node* insertNodeMove(Node* node, T&& val, bool& inserted) {
+		Node* insertNode(Node* node, T&& val, bool& inserted) {
 			if (!node) {
 				inserted = true;
 				return new Node(std::move(val));
 			}
 
 			if (val < node->value) {
-				node->left = insertNodeMove(node->left, std::move(val), inserted);
+				node->left = insertNode(node->left, std::move(val), inserted);
 			} else if (node->value < val) {
-				node->right = insertNodeMove(node->right, std::move(val), inserted);
+				node->right = insertNode(node->right, std::move(val), inserted);
 			} else {
 				inserted = false;
 				return node;
@@ -174,16 +196,22 @@ class AVLTree {
 			}
 		}
 
-		Node* copyTree(Node* node) const {
+		Node* copyTree(Node* node, size_t& count) {
 			if (!node) return nullptr;
 			Node* newNode = new Node(node->value);
 			newNode->height = node->height;
-			newNode->left = copyTree(node->left);
-			newNode->right = copyTree(node->right);
+			try {
+				newNode->left = copyTree(node->left, count);
+				newNode->right = copyTree(node->right, count);
+			} catch (...) {
+				destroyTree(newNode);
+				throw;
+			}
+			count++;
 			return newNode;
 		}
 
-		Node* findNode(Node* node, const T& val) const noexcept {
+		Node* findNode(Node* node, const T& val) const {
 			Node* current = node;
 			while (current) {
 				if (val < current->value) {
@@ -197,83 +225,44 @@ class AVLTree {
 			return nullptr;
 		}
 
-		bool areEqualTrees(Node* first, Node* second) const noexcept {
+		bool areEqualTrees(Node* first, Node* second) const {
 			if (!first && !second) return true;
 			if (!first || !second) return false;
 			bool equalVal = !(first->value < second->value) && !(second->value < first->value);
 			return equalVal &&
-			       areEqualTrees(first->left, second->left) &&
-			       areEqualTrees(first->right, second->right);
-		}
-
-		bool isSubtree(Node* mainNode, Node* subNode) const noexcept {
-			if (!subNode) return true;
-			if (!mainNode) return false;
-			if (areEqualTrees(mainNode, subNode)) return true;
-			return isSubtree(mainNode->left, subNode) || isSubtree(mainNode->right, subNode);
+				areEqualTrees(first->left, second->left) &&
+				areEqualTrees(first->right, second->right);
 		}
 
 		template <typename Func>
-		void traverseKLP(Node* node, Func callback) const {
+		void traverseNode(Node* node, const char* steps, Func& callback) const {
 			if (!node) return;
-			callback(node->value);
-			traverseKLP(node->left, callback);
-			traverseKLP(node->right, callback);
+			for (int i = 0; i < 3; ++i) {
+				if (steps[i] == 'K') {
+					callback(node->value);
+				} else if (steps[i] == 'L') {
+					traverseNode(node->left, steps, callback);
+				} else if (steps[i] == 'P') {
+					traverseNode(node->right, steps, callback);
+				}
+			}
 		}
 
-		template <typename Func>
-		void traverseKPL(Node* node, Func callback) const {
-			if (!node) return;
-			callback(node->value);
-			traverseKPL(node->right, callback);
-			traverseKPL(node->left, callback);
-		}
-
-		template <typename Func>
-		void traverseLKP(Node* node, Func callback) const {
-			if (!node) return;
-			traverseLKP(node->left, callback);
-			callback(node->value);
-			traverseLKP(node->right, callback);
-		}
-
-		template <typename Func>
-		void traverseLPK(Node* node, Func callback) const {
-			if (!node) return;
-			traverseLPK(node->left, callback);
-			traverseLPK(node->right, callback);
-			callback(node->value);
-		}
-
-		template <typename Func>
-		void traversePLK(Node* node, Func callback) const {
-			if (!node) return;
-			traversePLK(node->right, callback);
-			traversePLK(node->left, callback);
-			callback(node->value);
-		}
-
-		template <typename Func>
-		void traversePKL(Node* node, Func callback) const {
-			if (!node) return;
-			traversePKL(node->right, callback);
-			callback(node->value);
-			traversePKL(node->left, callback);
-		}
-
-        void printHelper(Node* node, const std::string& prefix, bool isLeft) const {
+		void printHelper(Node* node, const std::string& prefix, bool isLeft) const {
 			if (!node) return;
 			printHelper(node->right, prefix + (isLeft ? "│   " : "    "), false);
 			std::cout << prefix << (isLeft ? "└── " : "┌── ")
-			          << "\033[32m" << node->value << "\033[0m"
-			          << " (h=" << node->height << ")\n";
+				<< "\033[32m" << node->value << "\033[0m"
+				<< " (h=" << node->height << ")\n";
 			printHelper(node->left, prefix + (isLeft ? "    " : "│   "), true);
 		}
 
 	public:
 		AVLTree() noexcept : root(nullptr), treeSize(0) {}
 
-		AVLTree(const AVLTree& other) : root(copyTree(other.root)), treeSize(other.treeSize) {}
+		AVLTree(const AVLTree& other) : root(nullptr), treeSize(0) {
+			root = copyTree(other.root, treeSize);
+		}
 
 		AVLTree(AVLTree&& other) noexcept : root(other.root), treeSize(other.treeSize) {
 			other.root = nullptr;
@@ -282,9 +271,9 @@ class AVLTree {
 
 		AVLTree& operator=(const AVLTree& other) {
 			if (this != &other) {
-				clear();
-				root = copyTree(other.root);
-				treeSize = other.treeSize;
+				AVLTree temp(other);
+				std::swap(root, temp.root);
+				std::swap(treeSize, temp.treeSize);
 			}
 			return *this;
 		}
@@ -313,7 +302,7 @@ class AVLTree {
 
 		bool insert(T&& val) {
 			bool inserted = false;
-			root = insertNodeMove(root, std::move(val), inserted);
+			root = insertNode(root, std::move(val), inserted);
 			if (inserted) treeSize++;
 			return inserted;
 		}
@@ -325,7 +314,7 @@ class AVLTree {
 			return removed;
 		}
 
-		bool contains(const T& val) const noexcept {
+		bool contains(const T& val) const {
 			return findNode(root, val) != nullptr;
 		}
 
@@ -343,47 +332,34 @@ class AVLTree {
 			treeSize = 0;
 		}
 
-		bool operator==(const AVLTree<T>& other) const noexcept {
+		bool operator==(const AVLTree& other) const {
 			if (treeSize != other.treeSize) return false;
 			return areEqualTrees(root, other.root);
 		}
 
-		bool operator!=(const AVLTree<T>& other) const noexcept {
+		bool operator!=(const AVLTree& other) const {
 			return !(*this == other);
 		}
 
 		template <typename Func>
-		void forEachKLP(Func callback) const { traverseKLP(root, callback); }
+		void traverse(TraversalOrder order, Func callback) const {
+			traverseNode(root, orderToSteps(order), callback);
+		}
 
 		template <typename Func>
-		void forEachKPL(Func callback) const { traverseKPL(root, callback); }
-
-		template <typename Func>
-		void forEachLKP(Func callback) const { traverseLKP(root, callback); }
-
-		template <typename Func>
-		void forEachLPK(Func callback) const { traverseLPK(root, callback); }
-
-		template <typename Func>
-		void forEachPLK(Func callback) const { traversePLK(root, callback); }
-
-		template <typename Func>
-		void forEachPKL(Func callback) const { traversePKL(root, callback); }
-
-		template <typename Func>
-		AVLTree<T> map(Func func) const {
+		AVLTree map(Func func) const {
 			if (!root) throw std::runtime_error("Empty tree");
-			AVLTree<T> result;
-			traverseLKP(root, [&](const T& val) {
+			AVLTree result;
+			traverse(TraversalOrder::LKP, [&](const T& val) {
 				result.insert(func(val));
 			});
 			return result;
 		}
 
 		template <typename Func>
-		AVLTree<T> where(Func pred) const {
-			AVLTree<T> result;
-			traverseLKP(root, [&](const T& val) {
+		AVLTree where(Func pred) const {
+			AVLTree result;
+			traverse(TraversalOrder::LKP, [&](const T& val) {
 				if (pred(val)) result.insert(val);
 			});
 			return result;
@@ -393,25 +369,24 @@ class AVLTree {
 		T reduce(Func func, T startVal) const {
 			if (!root) throw std::runtime_error("Empty tree");
 			T acc = startVal;
-			traverseLKP(root, [&](const T& val) {
+			traverse(TraversalOrder::LKP, [&](const T& val) {
 				acc = func(val, acc);
 			});
 			return acc;
 		}
 
-		AVLTree<T> extractSubtree(const T& val) const {
+		AVLTree extractSubtree(const T& val) const {
 			Node* sub = findNode(root, val);
 			if (!sub) throw std::invalid_argument("Element not found");
-			AVLTree<T> result;
-			result.root = copyTree(sub);
-			result.traverseLKP(result.root, [&](const T&) {
-				result.treeSize++;
-			});
+			AVLTree result;
+			result.root = result.copyTree(sub, result.treeSize);
 			return result;
 		}
 
-		bool containsSubtree(const AVLTree<T>& sub) const noexcept {
-			return isSubtree(root, sub.root);
+		bool containsSubtree(const AVLTree& sub) const {
+			if (!sub.root) return true;
+			Node* found = findNode(root, sub.root->value);
+			return areEqualTrees(found, sub.root);
 		}
 
 		void print() const {

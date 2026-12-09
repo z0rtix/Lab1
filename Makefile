@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -std=c++20 -Wall -Wextra -Wpedantic -O2
+CXXFLAGS = -std=c++17 -Wall -Wextra -Wpedantic -O2
 LDFLAGS = 
 
 SRCS = main.cpp tests.cpp benchmark.cpp menu.cpp

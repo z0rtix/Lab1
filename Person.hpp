@@ -37,14 +37,14 @@ class Student {
 
 	public:
 		explicit Student(const PersonID& personId = PersonID(0, 0),
-		                 const std::string& fName = "",
-		                 const std::string& lName = "",
-		                 double grade = 0.0)
-		    : id(personId), firstName(fName), lastName(lName), gpa(grade) {}
+			const std::string& fName = "",
+			const std::string& lName = "",
+			double grade = 0.0)
+			: id(personId), firstName(fName), lastName(lName), gpa(grade) {}
 
 		PersonID getID() const noexcept { return id; }
-		std::string getFirstName() const { return firstName; }
-		std::string getLastName() const { return lastName; }
+		const std::string& getFirstName() const noexcept { return firstName; }
+		const std::string& getLastName() const noexcept { return lastName; }
 		double getGPA() const noexcept { return gpa; }
 
 		bool operator<(const Student& other) const noexcept {
@@ -60,8 +60,7 @@ class Student {
 		}
 
 		friend std::ostream& operator<<(std::ostream& os, const Student& st) {
-			os << "[" << st.id.series << "-" << st.id.number << "] "
-			   << st.firstName << " " << st.lastName << " (GPA: " << st.gpa << ")";
+			os << "[" << st.id.series << "-" << st.id.number << "] " << st.firstName << " " << st.lastName << " (GPA: " << st.gpa << ")";
 			return os;
 		}
 };
@@ -75,15 +74,16 @@ class Teacher {
 		std::string department;
 
 	public:
-		explicit Teacher(const PersonID& personId = PersonID(0, 0), const std::string& fName = "",
-		                 const std::string& lName = "", const std::string& dept = "")
-						 : id(personId), firstName(fName), lastName(lName), department(dept) {}
+		explicit Teacher(const PersonID& personId = PersonID(0, 0),
+						 const std::string& fName = "",
+						 const std::string& lName = "",
+						 const std::string& dept = "")
+			: id(personId), firstName(fName), lastName(lName), department(dept) {}
 
 		PersonID getID() const noexcept { return id; }
-
-		std::string getFirstName() const { return firstName; }
-		std::string getLastName() const { return lastName; }
-		std::string getDepartment() const { return department; }
+		const std::string& getFirstName() const noexcept { return firstName; }
+		const std::string& getLastName() const noexcept { return lastName; }
+		const std::string& getDepartment() const noexcept { return department; }
 
 		bool operator<(const Teacher& other) const noexcept {
 			return id < other.id;
@@ -98,8 +98,7 @@ class Teacher {
 		}
 
 		friend std::ostream& operator<<(std::ostream& os, const Teacher& tc) {
-			os << "[" << tc.id.series << "-" << tc.id.number << "] "
-			   << tc.firstName << " " << tc.lastName << " (Dept: " << tc.department << ")";
+			os << "[" << tc.id.series << "-" << tc.id.number << "] " << tc.firstName << " " << tc.lastName << " (Dept: " << tc.department << ")";
 			return os;
 		}
 };
