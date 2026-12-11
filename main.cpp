@@ -4,9 +4,9 @@
 
 
 int main() {
-    runAllTests();
-    runBenchmarks();
-    runMenu();
+	runAllTests();
+	runBenchmarks();
+	runMenu();
 
-    return 0;
+	return 0;
 }

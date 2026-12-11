@@ -229,9 +229,7 @@ class AVLTree {
 			if (!first && !second) return true;
 			if (!first || !second) return false;
 			bool equalVal = !(first->value < second->value) && !(second->value < first->value);
-			return equalVal &&
-				areEqualTrees(first->left, second->left) &&
-				areEqualTrees(first->right, second->right);
+			return equalVal && areEqualTrees(first->left, second->left) && areEqualTrees(first->right, second->right);
 		}
 
 		template <typename Func>
@@ -251,9 +249,7 @@ class AVLTree {
 		void printHelper(Node* node, const std::string& prefix, bool isLeft) const {
 			if (!node) return;
 			printHelper(node->right, prefix + (isLeft ? "│   " : "    "), false);
-			std::cout << prefix << (isLeft ? "└── " : "┌── ")
-				<< "\033[32m" << node->value << "\033[0m"
-				<< " (h=" << node->height << ")\n";
+			std::cout << prefix << (isLeft ? "└── " : "┌── ") << "\033[32m" << node->value << "\033[0m" << " (h=" << node->height << ")\n";
 			printHelper(node->left, prefix + (isLeft ? "    " : "│   "), true);
 		}
 
