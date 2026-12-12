@@ -538,7 +538,7 @@ static void testStudentsAndTeachers() {
 
 	AVLTree<Teacher> teachers;
 	Teacher t1(PersonID(50, 1), "Igor", "Sedykh", "Software Engineering");
-	Teacher t2(PersonID(50, 2), "Valery", "Roslovtsev", "Cybernetics");
+	Teacher t2(PersonID(50, 2), "Roman", "Dushkin", "Cybernetics");
 	assert(teachers.insert(t1) == true);
 	assert(teachers.insert(t2) == true);
 	assert(teachers.contains(t1) == true);
