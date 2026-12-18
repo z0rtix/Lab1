@@ -235,7 +235,7 @@ class AVLTree {
 		template <typename Func>
 		void traverseNode(Node* node, const char* steps, Func& callback) const {
 			if (!node) return;
-			for (int i = 0; i < 3; ++i) {
+			for (int i = 0; i < 3; i++) {
 				if (steps[i] == 'K') {
 					callback(node->value);
 				} else if (steps[i] == 'L') {
