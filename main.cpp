@@ -1,5 +1,3 @@
-#include "tests.hpp"
-#include "benchmark.hpp"
 #include "menu.hpp"
 
 
