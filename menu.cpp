@@ -6,26 +6,25 @@
 #include "benchmark.hpp"
 
 #include <iostream>
+#include <sstream>
+#include <string>
 
 
-static void clearInput() {
-	std::cin.clear();
-	while (std::cin.get() != '\n' && !std::cin.eof()) {}
-}
-
-static int readInt(const char* prompt) {
-	int value;
+static bool readInt(const char* prompt, int& value) {
+	std::string line;
 	while (true) {
 		std::cout << prompt;
-		if (std::cin >> value) {
-			clearInput();
-			return value;
+		if (!std::getline(std::cin, line)) {
+			return false;
 		}
-		if (std::cin.eof()) {
-			return 0;
+		std::istringstream iss(line);
+		int parsed = 0;
+		char extra = '\0';
+		if ((iss >> parsed) && !(iss >> extra)) {
+			value = parsed;
+			return true;
 		}
 		std::cout << "\033[31mОшибка ввода! Введите целое число.\033[0m\n";
-		clearInput();
 	}
 }
 
@@ -76,6 +75,15 @@ static void demoStudents() {
 	honors.traverse(TraversalOrder::LKP, [](const Student& s) {
 		std::cout << "  " << s << "\n";
 	});
+
+	AVLTree<Teacher> teachers;
+	teachers.insert(Teacher(PersonID(201, 1), "Igor", "Sedykh", "Software Engineering"));
+	teachers.insert(Teacher(PersonID(201, 2), "Roman", "Dushkin", "Cybernetics"));
+
+	std::cout << "\nПреподаватели (обход ЛКП по возрастанию PersonID):\n";
+	teachers.traverse(TraversalOrder::LKP, [](const Teacher& t) {
+		std::cout << "  " << t << "\n";
+	});
 }
 
 static void demoSets() {
@@ -86,27 +94,32 @@ static void demoSets() {
 	a.insert(1); a.insert(2); a.insert(3); a.insert(4); a.insert(5);
 	b.insert(4); b.insert(5); b.insert(6); b.insert(7); b.insert(8);
 
-	std::cout << "Множество A: { ";
-	a.forEach([](int x) { std::cout << x << " "; });
-	std::cout << "}\nМножество B: { ";
-	b.forEach([](int x) { std::cout << x << " "; });
-	std::cout << "}\n";
+	std::cout << "Множество A: ";
+	a.print();
+	std::cout << "Множество B: ";
+	b.print();
 
 	Set<int> un = a.unionWith(b);
-	std::cout << "Объединение (A U B): { ";
-	un.forEach([](int x) { std::cout << x << " "; });
+	std::cout << "Объединение (A U B): ";
+	un.print();
 
 	Set<int> inter = a.intersectWith(b);
-	std::cout << "}\nПересечение (A n B): { ";
-	inter.forEach([](int x) { std::cout << x << " "; });
+	std::cout << "Пересечение (A n B): ";
+	inter.print();
 
 	Set<int> diff = a.differenceWith(b);
-	std::cout << "}\nРазность    (A \\ B): { ";
-	diff.forEach([](int x) { std::cout << x << " "; });
-	std::cout << "}\n";
+	std::cout << "Разность    (A \\ B): ";
+	diff.print();
 
-	std::cout << "\nСтруктура АВЛ-дерева для объединения множеств:\n";
-	un.print();
+	std::cout << "A n B подмножество A: " << (inter.isSubsetOf(a) ? "true" : "false") << "\n";
+	std::cout << "A == B: " << (a == b ? "true" : "false") << "\n";
+
+	Set<PersonID> registry;
+	registry.insert(PersonID(101, 2));
+	registry.insert(PersonID(101, 1));
+	registry.insert(PersonID(101, 2));
+	std::cout << "\nРеестр уникальных PersonID (Set<PersonID>): ";
+	registry.print();
 }
 
 
@@ -126,7 +139,7 @@ void runMenu() {
 		std::cout << " 7. Выполнить map, where и reduce на текущем дереве\n";
 		std::cout << " 8. Извлечь поддерево по узлу и проверить вхождение\n";
 		std::cout << " 9. Показать демонстрацию всех 4 поворотов АВЛ (LL, RR, LR, RL)\n";
-		std::cout << "10. Демонстрация работы со студентами (Student / PersonID)\n";
+		std::cout << "10. Демонстрация работы со студентами и преподавателями\n";
 		std::cout << "11. Демонстрация работы с множествами (Set)\n";
 		std::cout << "12. Очистить текущее дерево\n";
 		std::cout << "13. Запустить модульные тесты (12 блоков)\n";
@@ -134,13 +147,18 @@ void runMenu() {
 		std::cout << " 0. Выход\n";
 		std::cout << "---------------------------------------------------------------\n";
 
-		int choice = readInt("Выберите пункт: ");
+		int choice = 0;
+		if (!readInt("Выберите пункт: ", choice)) {
+			std::cout << "\nВыход из программы.\n";
+			break;
+		}
 
 		if (choice == 0) {
 			std::cout << "Выход из программы.\n";
 			break;
 		} else if (choice == 1) {
-			int x = readInt("Введите число для вставки: ");
+			int x = 0;
+			if (!readInt("Введите число для вставки: ", x)) break;
 			if (tree.insert(x)) std::cout << "\033[32mЭлемент добавлен.\033[0m\n";
 			else std::cout << "\033[33mТакой элемент уже есть в дереве.\033[0m\n";
 			tree.print();
@@ -156,12 +174,14 @@ void runMenu() {
 			std::cout << "\033[32mВставлены числа 1..15 по порядку:\033[0m\n";
 			tree.print();
 		} else if (choice == 4) {
-			int x = readInt("Введите число для удаления: ");
+			int x = 0;
+			if (!readInt("Введите число для удаления: ", x)) break;
 			if (tree.remove(x)) std::cout << "\033[32mЭлемент удален.\033[0m\n";
 			else std::cout << "\033[31mЭлемент не найден.\033[0m\n";
 			tree.print();
 		} else if (choice == 5) {
-			int x = readInt("Введите число для поиска: ");
+			int x = 0;
+			if (!readInt("Введите число для поиска: ", x)) break;
 			if (tree.contains(x)) std::cout << "\033[32mЭлемент НАЙДЕН в дереве.\033[0m\n";
 			else std::cout << "\033[31mЭлемент НЕ найден.\033[0m\n";
 		} else if (choice == 6) {
@@ -186,14 +206,19 @@ void runMenu() {
 			if (tree.empty()) {
 				std::cout << "\033[31mДерево пусто! Сначала добавьте элементы (пункт 2 или 3).\033[0m\n";
 			} else {
-				int factor = readInt("На какое число умножить элементы в map? ");
+				int factor = 0;
+				if (!readInt("На какое число умножить элементы в map? ", factor)) break;
 				AVLTree<int> mapped = tree.map([factor](int x) { return x * factor; });
 				std::cout << "\nПосле map (умножение на " << factor << "):\n";
 				mapped.print();
 
 				AVLTree<int> evens = tree.where([](int x) { return x % 2 == 0; });
 				std::cout << "\nПосле where (только четные элементы): ";
-				evens.traverse(TraversalOrder::LKP, [](int x) { std::cout << x << " "; });
+				if (evens.empty()) {
+					std::cout << "(пусто)";
+				} else {
+					evens.traverse(TraversalOrder::LKP, [](int x) { std::cout << x << " "; });
+				}
 
 				int sum = tree.reduce([](int val, int acc) { return val + acc; }, 0);
 				std::cout << "\nСумма всех элементов (reduce): " << sum << "\n";
@@ -202,7 +227,8 @@ void runMenu() {
 			if (tree.empty()) {
 				std::cout << "\033[31mДерево пусто!\033[0m\n";
 			} else {
-				int val = readInt("Введите значение узла для выделения поддерева: ");
+				int val = 0;
+				if (!readInt("Введите значение узла для выделения поддерева: ", val)) break;
 				try {
 					AVLTree<int> sub = tree.extractSubtree(val);
 					std::cout << "\033[32mВыделено поддерево (размер " << sub.size() << "):\033[0m\n";

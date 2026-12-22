@@ -64,17 +64,21 @@ class Set {
 		}
 
 		Set unionWith(const Set& other) const {
-			Set result = *this;
-			other.tree.traverse(TraversalOrder::LKP, [&](const T& item) {
+			const Set& larger = (size() >= other.size()) ? *this : other;
+			const Set& smaller = (size() >= other.size()) ? other : *this;
+			Set result = larger;
+			smaller.tree.traverse(TraversalOrder::LKP, [&](const T& item) {
 				result.insert(item);
 			});
 			return result;
 		}
 
 		Set intersectWith(const Set& other) const {
+			const Set& smaller = (size() <= other.size()) ? *this : other;
+			const Set& larger = (size() <= other.size()) ? other : *this;
 			Set result;
-			tree.traverse(TraversalOrder::LKP, [&](const T& item) {
-				if (other.contains(item)) {
+			smaller.tree.traverse(TraversalOrder::LKP, [&](const T& item) {
+				if (larger.contains(item)) {
 					result.insert(item);
 				}
 			});
@@ -92,9 +96,10 @@ class Set {
 		}
 
 		bool isSubsetOf(const Set& other) const {
+			if (size() > other.size()) return false;
 			bool isSub = true;
 			tree.traverse(TraversalOrder::LKP, [&](const T& item) {
-				if (!other.contains(item)) {
+				if (isSub && !other.contains(item)) {
 					isSub = false;
 				}
 			});
@@ -115,8 +120,15 @@ class Set {
 			tree.traverse(TraversalOrder::LKP, callback);
 		}
 
-		void print() const {
-			tree.print();
+		void print(std::ostream& os = std::cout) const {
+			os << "{ ";
+			bool first = true;
+			forEach([&](const T& item) {
+				if (!first) os << ", ";
+				os << item;
+				first = false;
+			});
+			os << " }\n";
 		}
 };
 

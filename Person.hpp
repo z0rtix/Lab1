@@ -25,6 +25,11 @@ struct PersonID {
 	bool operator!=(const PersonID& other) const noexcept {
 		return !(*this == other);
 	}
+
+	friend std::ostream& operator<<(std::ostream& os, const PersonID& pid) {
+		os << "[" << pid.series << "-" << pid.number << "]";
+		return os;
+	}
 };
 
 

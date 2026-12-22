@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <type_traits>
 
 
 enum class TraversalOrder {
@@ -45,11 +46,11 @@ class AVLTree {
 			return "LKP";
 		}
 
-		int getHeight(Node* node) const noexcept {
+		int getHeight(const Node* node) const noexcept {
 			return node ? node->height : 0;
 		}
 
-		int getBalanceFactor(Node* node) const noexcept {
+		int getBalanceFactor(const Node* node) const noexcept {
 			return node ? (getHeight(node->left) - getHeight(node->right)) : 0;
 		}
 
@@ -112,8 +113,9 @@ class AVLTree {
 
 		Node* insertNode(Node* node, const T& val, bool& inserted) {
 			if (!node) {
+				Node* created = new Node(val);
 				inserted = true;
-				return new Node(val);
+				return created;
 			}
 
 			if (val < node->value) {
@@ -130,8 +132,9 @@ class AVLTree {
 
 		Node* insertNode(Node* node, T&& val, bool& inserted) {
 			if (!node) {
+				Node* created = new Node(std::move(val));
 				inserted = true;
-				return new Node(std::move(val));
+				return created;
 			}
 
 			if (val < node->value) {
@@ -188,7 +191,7 @@ class AVLTree {
 			return balance(node);
 		}
 
-		void destroyTree(Node* node) noexcept {
+		void destroyTree(Node* node) const noexcept {
 			if (node) {
 				destroyTree(node->left);
 				destroyTree(node->right);
@@ -196,7 +199,7 @@ class AVLTree {
 			}
 		}
 
-		Node* copyTree(Node* node, size_t& count) {
+		Node* copyTree(const Node* node, size_t& count) const {
 			if (!node) return nullptr;
 			Node* newNode = new Node(node->value);
 			newNode->height = node->height;
@@ -211,8 +214,8 @@ class AVLTree {
 			return newNode;
 		}
 
-		Node* findNode(Node* node, const T& val) const {
-			Node* current = node;
+		const Node* findNode(const Node* node, const T& val) const {
+			const Node* current = node;
 			while (current) {
 				if (val < current->value) {
 					current = current->left;
@@ -225,7 +228,7 @@ class AVLTree {
 			return nullptr;
 		}
 
-		bool areEqualTrees(Node* first, Node* second) const {
+		bool areEqualTrees(const Node* first, const Node* second) const {
 			if (!first && !second) return true;
 			if (!first || !second) return false;
 			bool equalVal = !(first->value < second->value) && !(second->value < first->value);
@@ -233,7 +236,7 @@ class AVLTree {
 		}
 
 		template <typename Func>
-		void traverseNode(Node* node, const char* steps, Func& callback) const {
+		void traverseNode(const Node* node, const char* steps, Func& callback) const {
 			if (!node) return;
 			for (int i = 0; i < 3; i++) {
 				if (steps[i] == 'K') {
@@ -246,11 +249,13 @@ class AVLTree {
 			}
 		}
 
-		void printHelper(Node* node, const std::string& prefix, bool isLeft) const {
+		void printHelper(const Node* node, const std::string& prefix, bool isLeft, std::ostream& os, bool useColor) const {
 			if (!node) return;
-			printHelper(node->right, prefix + (isLeft ? "│   " : "    "), false);
-			std::cout << prefix << (isLeft ? "└── " : "┌── ") << "\033[32m" << node->value << "\033[0m" << " (h=" << node->height << ")\n";
-			printHelper(node->left, prefix + (isLeft ? "    " : "│   "), true);
+			printHelper(node->right, prefix + (isLeft ? "│   " : "    "), false, os, useColor);
+			os << prefix << (isLeft ? "└── " : "┌── ")
+			   << (useColor ? "\033[32m" : "") << node->value << (useColor ? "\033[0m" : "")
+			   << " (h=" << node->height << ")\n";
+			printHelper(node->left, prefix + (isLeft ? "    " : "│   "), true, os, useColor);
 		}
 
 	public:
@@ -342,10 +347,14 @@ class AVLTree {
 			traverseNode(root, orderToSteps(order), callback);
 		}
 
+		int height() const noexcept {
+			return getHeight(root);
+		}
+
 		template <typename Func>
-		AVLTree map(Func func) const {
-			if (!root) throw std::runtime_error("Empty tree");
-			AVLTree result;
+		auto map(Func func) const {
+			using ResultType = std::decay_t<std::invoke_result_t<Func&, const T&>>;
+			AVLTree<ResultType> result;
 			traverse(TraversalOrder::LKP, [&](const T& val) {
 				result.insert(func(val));
 			});
@@ -361,10 +370,10 @@ class AVLTree {
 			return result;
 		}
 
-		template <typename Func>
-		T reduce(Func func, T startVal) const {
+		template <typename Func, typename Acc>
+		Acc reduce(Func func, Acc startVal) const {
 			if (!root) throw std::runtime_error("Empty tree");
-			T acc = startVal;
+			Acc acc = startVal;
 			traverse(TraversalOrder::LKP, [&](const T& val) {
 				acc = func(val, acc);
 			});
@@ -372,27 +381,31 @@ class AVLTree {
 		}
 
 		AVLTree extractSubtree(const T& val) const {
-			Node* sub = findNode(root, val);
+			const Node* sub = findNode(root, val);
 			if (!sub) throw std::invalid_argument("Element not found");
 			AVLTree result;
-			result.root = result.copyTree(sub, result.treeSize);
+			size_t copiedCount = 0;
+			result.root = copyTree(sub, copiedCount);
+			result.treeSize = copiedCount;
 			return result;
 		}
 
 		bool containsSubtree(const AVLTree& sub) const {
 			if (!sub.root) return true;
-			Node* found = findNode(root, sub.root->value);
+			const Node* found = findNode(root, sub.root->value);
 			return areEqualTrees(found, sub.root);
 		}
 
-		void print() const {
+		void print(std::ostream& os = std::cout) const {
+			const bool useColor = (&os == &std::cout);
 			if (!root) {
-				std::cout << "\033[33m[Дерево пусто]\033[0m\n";
+				os << (useColor ? "\033[33m[Дерево пусто]\033[0m\n" : "[Дерево пусто]\n");
 				return;
 			}
-			printHelper(root->right, "", false);
-			std::cout << "\033[32m" << root->value << "\033[0m (h=" << root->height << ") [КОРЕНЬ]\n";
-			printHelper(root->left, "", true);
+			printHelper(root->right, "", false, os, useColor);
+			os << (useColor ? "\033[32m" : "") << root->value << (useColor ? "\033[0m" : "")
+			   << " (h=" << root->height << ") [КОРЕНЬ]\n";
+			printHelper(root->left, "", true, os, useColor);
 		}
 };
 
